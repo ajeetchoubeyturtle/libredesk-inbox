@@ -12,21 +12,14 @@ export default defineConfig({
   },
   server: {
     port: 8000,
-    proxy: {
-      '/api': {
-        target: 'http://127.0.0.1:9000',
-      },
-      '/logout': {
-        target: 'http://127.0.0.1:9000',
-      },
-      '/uploads': {
-        target: 'http://127.0.0.1:9000',
-      },
-      '/ws': {
-        target: 'ws://127.0.0.1:9000',
-        ws: true,
-      },
-    },
+    // Proxy is only needed when connecting to a real backend.
+    // While using MSW mocks, all /api calls are intercepted by the service worker.
+    // Uncomment and configure when your backend is ready:
+    // proxy: {
+    //   '/api': { target: 'http://127.0.0.1:9000' },
+    //   '/uploads': { target: 'http://127.0.0.1:9000' },
+    //   '/ws': { target: 'ws://127.0.0.1:9000', ws: true },
+    // },
   },
   build: {
     chunkSizeWarningLimit: 600,

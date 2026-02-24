@@ -1,72 +1,23 @@
 <template>
   <div class="flex w-full h-screen text-foreground bg-canvas p-1.5">
-    <!-- Icon sidebar always visible -->
-    <SidebarProvider style="--sidebar-width: 3rem" class="w-auto z-50">
-      <ShadcnSidebar collapsible="none" class="border rounded-lg overflow-hidden">
-        <SidebarContent>
-          <SidebarGroup>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                <SidebarMenuItem>
-                  <Tooltip>
-                    <TooltipTrigger as-child>
-                      <SidebarMenuButton asChild :isActive="route.path.startsWith('/inboxes')">
-                        <router-link :to="{ name: 'inboxes' }">
-                          <Inbox />
-                        </router-link>
-                      </SidebarMenuButton>
-                    </TooltipTrigger>
-                    <TooltipContent side="right">
-                      <p>{{ t('globals.terms.inbox', 2) }}</p>
-                    </TooltipContent>
-                  </Tooltip>
-                </SidebarMenuItem>
+    <Sidebar
+      :userTeams="userStore.teams"
+      :userViews="userViews"
+      :sharedViews="sharedViewStore.sharedViewList"
+      @create-view="openCreateViewForm = true"
+      @edit-view="editView"
+      @delete-view="deleteView"
+      @create-conversation="() => (openCreateConversationDialog = true)"
+    >
+      <div class="flex flex-col h-full rounded-lg overflow-hidden bg-background">
+        <!-- Common header for all pages -->
+        <PageHeader />
 
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        </SidebarContent>
-        <SidebarFooter>
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <NotificationBell />
-                </TooltipTrigger>
-                <TooltipContent side="right">
-                  <p>{{ t('globals.terms.notification', 2) }}</p>
-                </TooltipContent>
-              </Tooltip>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <SidebarNavUser />
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarFooter>
-      </ShadcnSidebar>
-    </SidebarProvider>
-
-    <!-- Main sidebar that collapses -->
-    <div class="flex-1">
-      <Sidebar
-        :userTeams="userStore.teams"
-        :userViews="userViews"
-        :sharedViews="sharedViewStore.sharedViewList"
-        @create-view="openCreateViewForm = true"
-        @edit-view="editView"
-        @delete-view="deleteView"
-        @create-conversation="() => (openCreateConversationDialog = true)"
-      >
-        <div class="flex flex-col h-full rounded-lg overflow-hidden bg-background">
-          <!-- Common header for all pages -->
-          <PageHeader />
-
-          <!-- Main content -->
-          <RouterView class="flex-grow" />
-        </div>
-        <ViewForm v-model:openDialog="openCreateViewForm" v-model:view="view" />
-      </Sidebar>
-    </div>
+        <!-- Main content -->
+        <RouterView class="flex-grow" />
+      </div>
+      <ViewForm v-model:openDialog="openCreateViewForm" v-model:view="view" />
+    </Sidebar>
   </div>
 
   <!-- Command box -->
@@ -78,7 +29,6 @@
 
 <script setup>
 import { onMounted, ref } from 'vue'
-import { RouterView } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { initWS } from '@/websocket.js'
 import { EMITTER_EVENTS } from '@/constants/emitterEvents.js'
@@ -101,25 +51,7 @@ import { toast as sooner } from 'vue-sonner'
 import Sidebar from '@/components/sidebar/Sidebar.vue'
 import Command from '@/features/command/CommandBox.vue'
 import CreateConversation from '@/features/conversation/CreateConversation.vue'
-import { Inbox } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
-import { useRoute } from 'vue-router'
-import {
-  Sidebar as ShadcnSidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarMenu,
-  SidebarGroupContent,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarProvider
-} from '@/components/ui/sidebar'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import SidebarNavUser from '@/components/sidebar/SidebarNavUser.vue'
-import NotificationBell from '@/components/sidebar/NotificationBell.vue'
-
-const route = useRoute()
 const emitter = useEmitter()
 const userStore = useUserStore()
 const conversationStore = useConversationStore()
@@ -148,9 +80,18 @@ onMounted(() => {
 
 // Initialize data stores
 const initStores = async () => {
-  if (!userStore.userID) {
-    await userStore.getCurrentUser()
-  }
+  // Pre-seed user so no auth/API call is needed
+  userStore.setCurrentUser({
+    id: 1,
+    first_name: 'Alex',
+    last_name: 'Demo',
+    email: 'alex@example.com',
+    avatar_url: '',
+    availability_status: 'online',
+    permissions: ['conversations:read_all', 'conversations:update', 'contacts:read_all', 'messages:create'],
+    roles: [{ id: 1, name: 'Agent' }],
+    teams: [{ id: 1, name: 'Support' }],
+  })
   await Promise.allSettled([
     getUserViews(),
     sharedViewStore.loadSharedViews(),

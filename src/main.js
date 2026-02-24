@@ -7,6 +7,7 @@ import mitt from 'mitt'
 import './assets/styles/main.scss'
 import './utils/strings.js'
 import Root from './Root.vue'
+import enMessages from '@/i18n/en.json'
 
 // Start MSW in development mode before the app boots
 async function prepareMocks() {
@@ -27,14 +28,11 @@ async function initApp() {
   const emitter = mitt()
   const lang = config['app.lang']
 
-  // Dynamically import the language file
-  const langMessages = (await import(`../i18n/${lang}.json`)).default
-
   const i18nConfig = {
     legacy: false,
     locale: lang,
     fallbackLocale: 'en',
-    messages: { [lang]: langMessages },
+    messages: { [lang]: enMessages },
   }
 
   const i18n = createI18n(i18nConfig)

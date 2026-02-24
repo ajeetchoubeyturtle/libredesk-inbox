@@ -24,15 +24,10 @@ export const handlers = [
   http.get('/api/v1/settings/:key', () => ok(mockSettings)),
   http.put('/api/v1/settings/:key', () => ok({})),
 
-  // Language file
-  http.get('/api/v1/lang/:lang', async ({ params }) => {
-    try {
-      const lang = await import(`../../i18n/${params.lang}.json`)
-      return HttpResponse.json(lang.default)
-    } catch {
-      const en = await import('../../i18n/en.json')
-      return HttpResponse.json(en.default)
-    }
+  // Language file — always serve English since we hardcode lang='en'
+  http.get('/api/v1/lang/:lang', async () => {
+    const { default: en } = await import('@/i18n/en.json')
+    return HttpResponse.json(en)
   }),
 
   // Auth
@@ -81,22 +76,23 @@ export const handlers = [
   // ─── Conversations ──────────────────────────────────────────────────────────
 
   http.get('/api/v1/conversations/assigned', () =>
-    ok({ data: mockConversations, meta: { total: mockConversations.length, page: 1 } })
+    ok({ results: mockConversations, total: mockConversations.length, per_page: 25, total_pages: 1, page: 1 })
   ),
-  http.get('/api/v1/conversations/unassigned', () =>
-    ok({ data: mockConversations.filter((c) => !c.assignee), meta: { total: 1, page: 1 } })
-  ),
+  http.get('/api/v1/conversations/unassigned', () => {
+    const unassigned = mockConversations.filter((c) => !c.meta?.assignee)
+    return ok({ results: unassigned, total: unassigned.length, per_page: 25, total_pages: 1, page: 1 })
+  }),
   http.get('/api/v1/conversations/all', () =>
-    ok({ data: mockConversations, meta: { total: mockConversations.length, page: 1 } })
+    ok({ results: mockConversations, total: mockConversations.length, per_page: 25, total_pages: 1, page: 1 })
   ),
   http.get('/api/v1/conversations/mentioned', () =>
-    ok({ data: [], meta: { total: 0, page: 1 } })
+    ok({ results: [], total: 0, per_page: 25, total_pages: 1, page: 1 })
   ),
   http.get('/api/v1/teams/:teamID/conversations/unassigned', () =>
-    ok({ data: mockConversations, meta: { total: mockConversations.length, page: 1 } })
+    ok({ results: mockConversations, total: mockConversations.length, per_page: 25, total_pages: 1, page: 1 })
   ),
   http.get('/api/v1/views/:id/conversations', () =>
-    ok({ data: mockConversations, meta: { total: mockConversations.length, page: 1 } })
+    ok({ results: mockConversations, total: mockConversations.length, per_page: 25, total_pages: 1, page: 1 })
   ),
   http.get('/api/v1/conversations/search', ({ request }) => {
     const url = new URL(request.url)
@@ -104,13 +100,34 @@ export const handlers = [
     const results = mockConversations.filter(
       (c) => c.subject.toLowerCase().includes(q) || c.last_message.toLowerCase().includes(q)
     )
-    return ok({ data: results, meta: { total: results.length, page: 1 } })
+    return ok({ results, total: results.length, per_page: 25, total_pages: 1, page: 1 })
   }),
 
-  // Single conversation
+  // Single conversation (detail view — adds extra fields the sidebar needs)
   http.get('/api/v1/conversations/:uuid', ({ params }) => {
     const conv = mockConversations.find((c) => c.uuid === params.uuid)
-    return conv ? ok(conv) : HttpResponse.json({ message: 'Not found' }, { status: 404 })
+    if (!conv) return HttpResponse.json({ message: 'Not found' }, { status: 404 })
+    return ok({
+      ...conv,
+      inbox_mail: 'support@example.com',
+      tags: [],
+      meta: [],
+      custom_attributes: {},
+      previous_conversations: [],
+      contact: {
+        ...conv.contact,
+        id: conv.id,
+        email: `${conv.contact.first_name.toLowerCase()}@example.com`,
+        type: 'contact',
+        availability_status: 'offline',
+        phone_number: null,
+        phone_number_country_code: null,
+        custom_attributes: {},
+        enabled: true,
+        last_active_at: null,
+        last_login_at: null,
+      },
+    })
   }),
 
   // Conversation actions
@@ -129,7 +146,7 @@ export const handlers = [
 
   http.get('/api/v1/conversations/:uuid/messages', ({ params }) => {
     const msgs = mockMessages[params.uuid] || []
-    return ok({ data: msgs, meta: { total: msgs.length, page: 1 } })
+    return ok({ results: msgs, total: msgs.length, per_page: 25, total_pages: 1, page: 1 })
   }),
   http.post('/api/v1/conversations/:uuid/messages', async ({ params, request }) => {
     const body = await request.json()

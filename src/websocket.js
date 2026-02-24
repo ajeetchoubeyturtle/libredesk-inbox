@@ -2,6 +2,18 @@ import { useConversationStore } from './stores/conversation'
 import { useNotificationStore } from './stores/notification'
 import { WS_EVENT } from './constants/websocket'
 
+// In dev/mock mode, skip WebSocket entirely — no backend to connect to.
+// When your real backend is ready, remove this guard.
+export const initWS = () => {
+  if (import.meta.env.DEV) return
+  if (!wsClient) {
+    wsClient = new WebSocketClient()
+    wsClient.init()
+  }
+  return wsClient
+}
+
+
 export class WebSocketClient {
   constructor() {
     this.socket = null
@@ -161,14 +173,6 @@ export class WebSocketClient {
 }
 
 let wsClient
-
-export function initWS () {
-  if (!wsClient) {
-    wsClient = new WebSocketClient()
-    wsClient.init()
-  }
-  return wsClient
-}
 
 export const sendMessage = message => wsClient?.send(message)
 export const closeWebSocket = () => wsClient?.close()

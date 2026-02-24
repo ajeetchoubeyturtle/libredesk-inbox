@@ -1,10 +1,4 @@
 <script setup>
-import {
-  adminNavItems,
-  reportsNavItems,
-  accountNavItems,
-  contactNavItems
-} from '@/constants/navigation'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import {
@@ -21,12 +15,10 @@ import {
   SidebarMenuSubItem,
   SidebarProvider
 } from '@/components/ui/sidebar'
-import { useAppSettingsStore } from '@/stores/appSettings'
 import {
   ChevronRight,
   EllipsisVertical,
   User,
-  Search,
   Plus,
   CircleDashed,
   List,
@@ -48,10 +40,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from '@/components/ui/alert-dialog'
-import { filterNavItems } from '@/utils/nav-permissions'
 import { permissions } from '@/constants/permissions'
 import { useStorage } from '@vueuse/core'
-import { computed, ref, watch } from 'vue'
+import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useUserStore } from '@/stores/user'
 import { useConversationStore } from '@/stores/conversation'
@@ -63,7 +54,6 @@ defineProps({
 })
 const userStore = useUserStore()
 const conversationStore = useConversationStore()
-const settingsStore = useAppSettingsStore()
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
@@ -150,30 +140,6 @@ const navigateToViewInbox = (viewID) => {
   }
 }
 
-const filteredAdminNavItems = computed(() => filterNavItems(adminNavItems, userStore.can))
-const filteredReportsNavItems = computed(() => filterNavItems(reportsNavItems, userStore.can))
-const filteredContactsNavItems = computed(() => filterNavItems(contactNavItems, userStore.can))
-
-// For auto opening admin collapsibles when a child route is active
-const openAdminCollapsible = ref(null)
-const toggleAdminCollapsible = (titleKey) => {
-  openAdminCollapsible.value = openAdminCollapsible.value === titleKey ? null : titleKey
-}
-// Watch for route changes and update the active collapsible
-watch(
-  [() => route.path, filteredAdminNavItems],
-  () => {
-    const activeItem = filteredAdminNavItems.value.find((item) => {
-      if (!item.children) return isActiveParent(item.href)
-      return item.children.some((child) => isActiveParent(child.href))
-    })
-    if (activeItem) {
-      openAdminCollapsible.value = activeItem.titleKey
-    }
-  },
-  { immediate: true }
-)
-
 // Sidebar open state in local storage
 const sidebarOpen = useStorage('mainSidebarOpen', true)
 const teamInboxOpen = useStorage('teamInboxOpen', true)
@@ -194,176 +160,7 @@ const viewToDelete = ref(null)
     :default-open="sidebarOpen"
     v-on:update:open="sidebarOpen = $event"
   >
-    <!-- Contacts sidebar -->
-    <template
-      v-if="route.matched.some((record) => record.name && record.name.startsWith('contact'))"
-    >
-      <Sidebar collapsible="offcanvas" class="sidebar-secondary">
-        <SidebarHeader>
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <div class="px-1">
-                <span class="font-semibold text-xl">
-                  {{ t('globals.terms.contact', 2) }}
-                </span>
-              </div>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarHeader>
-        <SidebarContent>
-          <SidebarGroup>
-            <SidebarMenu>
-              <SidebarMenuItem v-for="item in filteredContactsNavItems" :key="item.titleKey">
-                <SidebarMenuButton :isActive="isActiveParent(item.href)" asChild>
-                  <router-link :to="item.href">
-                    <span>{{
-                      t('globals.messages.all', {
-                        name: t(item.titleKey, 2).toLowerCase()
-                      })
-                    }}</span>
-                  </router-link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroup>
-        </SidebarContent>
-      </Sidebar>
-    </template>
-
     <!-- Reports sidebar -->
-    <template
-      v-if="
-        userStore.hasReportTabPermissions &&
-        route.matched.some((record) => record.name && record.name.startsWith('reports'))
-      "
-    >
-      <Sidebar collapsible="offcanvas" class="sidebar-secondary">
-        <SidebarHeader>
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <div class="px-1">
-                <span class="font-semibold text-xl">
-                  {{ t('globals.terms.report', 2) }}
-                </span>
-              </div>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarHeader>
-        <SidebarContent>
-          <SidebarGroup>
-            <SidebarMenu>
-              <SidebarMenuItem v-for="item in filteredReportsNavItems" :key="item.titleKey">
-                <SidebarMenuButton :isActive="isActiveParent(item.href)" asChild>
-                  <router-link :to="item.href">
-                    <span>{{ t(item.titleKey) }}</span>
-                  </router-link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroup>
-        </SidebarContent>
-      </Sidebar>
-    </template>
-
-    <!-- Admin Sidebar -->
-    <template v-if="route.matched.some((record) => record.name && record.name.startsWith('admin'))">
-      <Sidebar collapsible="offcanvas" class="sidebar-secondary">
-        <SidebarHeader>
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <div class="flex flex-col items-start justify-between w-full px-1">
-                <span class="font-semibold text-xl">
-                  {{ t('globals.terms.admin') }}
-                </span>
-                <!-- App version -->
-                <div class="text-xs text-muted-foreground">
-                  ({{ settingsStore.settings['app.version'] }})
-                </div>
-              </div>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarHeader>
-        <SidebarContent>
-          <SidebarGroup>
-            <SidebarMenu>
-              <SidebarMenuItem v-for="item in filteredAdminNavItems" :key="item.titleKey">
-                <SidebarMenuButton
-                  v-if="!item.children"
-                  :isActive="isActiveParent(item.href)"
-                  asChild
-                >
-                  <router-link :to="item.href">
-                    <span>{{ t(item.titleKey) }}</span>
-                  </router-link>
-                </SidebarMenuButton>
-
-                <Collapsible
-                  v-else
-                  class="group/collapsible"
-                  :open="openAdminCollapsible === item.titleKey"
-                  @update:open="toggleAdminCollapsible(item.titleKey)"
-                >
-                  <CollapsibleTrigger as-child>
-                    <SidebarMenuButton :isActive="isActiveParent(item.href)">
-                      <span>{{ t(item.titleKey, item.isTitleKeyPlural === true ? 2 : 1) }}</span>
-                      <ChevronRight
-                        class="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90"
-                      />
-                    </SidebarMenuButton>
-                  </CollapsibleTrigger>
-                  <CollapsibleContent>
-                    <SidebarMenuSub>
-                      <SidebarMenuSubItem v-for="child in item.children" :key="child.titleKey">
-                        <SidebarMenuButton size="sm" :isActive="isActiveParent(child.href)" asChild>
-                          <router-link :to="child.href">
-                            <span>{{ t(child.titleKey, child.isTitleKeyPlural === true ? 2 : 1) }}</span>
-                          </router-link>
-                        </SidebarMenuButton>
-                      </SidebarMenuSubItem>
-                    </SidebarMenuSub>
-                  </CollapsibleContent>
-                </Collapsible>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroup>
-        </SidebarContent>
-      </Sidebar>
-    </template>
-
-    <!-- Account sidebar -->
-    <template v-if="isActiveParent('/account')">
-      <Sidebar collapsible="offcanvas" class="sidebar-secondary">
-        <SidebarHeader>
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <div class="px-1">
-                <span class="font-semibold text-xl">
-                  {{ t('globals.terms.account') }}
-                </span>
-              </div>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarHeader>
-        <SidebarContent>
-          <SidebarGroup>
-            <SidebarMenu>
-              <SidebarMenuItem v-for="item in accountNavItems" :key="item.titleKey">
-                <SidebarMenuButton :isActive="isActiveParent(item.href)" asChild>
-                  <router-link :to="item.href">
-                    <span>{{ t(item.titleKey) }}</span>
-                  </router-link>
-                </SidebarMenuButton>
-                <SidebarMenuAction>
-                  <span class="sr-only">{{ item.description }}</span>
-                </SidebarMenuAction>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroup>
-        </SidebarContent>
-      </Sidebar>
-    </template>
-
-    <!-- Inbox sidebar -->
     <template v-if="route.path && isInboxRoute(route.path)">
       <Sidebar collapsible="offcanvas" class="sidebar-secondary">
         <SidebarHeader>
@@ -372,11 +169,6 @@ const viewToDelete = ref(null)
               <div class="flex items-center justify-between w-full px-1">
                 <div class="font-semibold text-xl">
                   <span>{{ t('globals.terms.inbox') }}</span>
-                </div>
-                <div class="mr-1 mt-1 hover:scale-110 transition-transform">
-                  <router-link :to="{ name: 'search' }">
-                    <Search size="18" stroke-width="2.5" />
-                  </router-link>
                 </div>
               </div>
             </SidebarMenuItem>
@@ -623,7 +415,7 @@ const viewToDelete = ref(null)
 
 <style scoped>
 :deep(.sidebar-secondary) {
-  @apply border ml-[3.2rem] rounded-lg overflow-hidden;
+  @apply border rounded-lg overflow-hidden;
   top: 0.40rem !important;
   bottom: 0.35rem !important;
   height: auto !important;
