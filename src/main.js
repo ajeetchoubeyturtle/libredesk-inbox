@@ -4,47 +4,37 @@ import { createI18n } from 'vue-i18n'
 import { useAppSettingsStore } from './stores/appSettings'
 import router from './router'
 import mitt from 'mitt'
-import api from './api'
 import './assets/styles/main.scss'
 import './utils/strings.js'
 import Root from './Root.vue'
 
-// ─── Start MSW in development mode ───────────────────────────────────────────
-async function prepareMocks () {
+// Start MSW in development mode before the app boots
+async function prepareMocks() {
   if (import.meta.env.DEV) {
     const { worker } = await import('./mocks/browser.js')
-    return worker.start({
-      onUnhandledRequest: 'bypass', // let unmatched requests pass through silently
-    })
+    return worker.start({ onUnhandledRequest: 'bypass' })
   }
 }
-// ─────────────────────────────────────────────────────────────────────────────
 
-const setFavicon = (url) => {
-  let link = document.createElement("link")
-  link.rel = "icon"
-  document.head.appendChild(link)
-  link.href = url
-}
+async function initApp() {
+  // Mock config/language — hardcoded so no real backend needed on boot
+  const config = {
+    'app.lang': 'en',
+    'app.site_name': 'Inbox',
+    'app.favicon_url': '',
+  }
 
-async function initApp () {
-  const config = (await api.getConfig()).data.data
   const emitter = mitt()
-  const lang = config['app.lang'] || 'en'
-  const langMessages = await api.getLanguage(lang)
+  const lang = config['app.lang']
 
-  // Set favicon.
-  if (config['app.favicon_url'])
-    setFavicon(config['app.favicon_url'])
+  // Dynamically import the language file
+  const langMessages = (await import(`../i18n/${lang}.json`)).default
 
-  // Initialize i18n.
   const i18nConfig = {
     legacy: false,
     locale: lang,
     fallbackLocale: 'en',
-    messages: {
-      [lang]: langMessages.data
-    }
+    messages: { [lang]: langMessages },
   }
 
   const i18n = createI18n(i18nConfig)
@@ -52,26 +42,15 @@ async function initApp () {
   const pinia = createPinia()
   app.use(pinia)
 
-  // Fetch and store app settings in store (after pinia is initialized)
   const settingsStore = useAppSettingsStore()
-
-  // Store the public config in the store
   settingsStore.setPublicConfig(config)
 
-  try {
-    await settingsStore.fetchSettings('general')
-  } catch (error) {
-    // Pass
-  }
-
-  // Add emitter to global properties.
   app.config.globalProperties.emitter = emitter
-
   app.use(router)
   app.use(i18n)
   app.mount('#app')
 }
 
-prepareMocks().then(initApp).catch((error) => {
-  console.error('Error initializing app: ', error)
+prepareMocks().then(initApp).catch((err) => {
+  console.error('Error initializing app:', err)
 })
