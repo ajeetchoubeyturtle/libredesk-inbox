@@ -221,12 +221,12 @@ export const mockMessages = {
 
 export const mockConfig = {
   'app.lang': 'en',
-  'app.site_name': 'Libredesk Inbox',
+  'app.site_name': 'TurtleLogix',
   'app.favicon_url': '',
   'app.logo_url': '',
 }
 
 export const mockSettings = {
-  'app.site_name': 'Libredesk Inbox',
+  'app.site_name': 'TurtleLogix',
   'app.lang': 'en',
 }

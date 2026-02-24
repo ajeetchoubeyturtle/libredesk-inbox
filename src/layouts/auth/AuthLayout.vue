@@ -7,12 +7,12 @@
     </main>
     <div class="flex justify-center mb-6">
       <a
-        href="https://libredesk.io/"
+        href="https://turtlelogix.com/"
         class="text-[0.75rem] text-center text-[#aaa]"
         target="_blank"
         rel="noopener noreferrer"
       >
-        Powered by Libredesk
+        Powered by TurtleLogix
       </a>
     </div>
   </div>
